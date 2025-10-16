@@ -32,7 +32,7 @@ func (l LogLevel) Match(v LogLevel) bool {
 }
 
 func (l LogLevel) Has(v LogLevel) bool {
-	return l == (l & v)
+	return 0 != (l & v)
 }
 
 func (l LogLevel) String() string {
