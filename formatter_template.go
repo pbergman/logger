@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"text/template"
+	"time"
 	"unicode"
 )
 
@@ -42,6 +43,19 @@ func shouldQuote(input string) bool {
 }
 
 func writeAttrText(b *strings.Builder, attribute slog.Attr) {
+	resolved := attribute.Value.Resolve()
+
+	// Inline empty-key groups per slog specification
+	if attribute.Key == "" && resolved.Kind() == slog.KindGroup {
+		for i, item := range resolved.Group() {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			writeAttrText(b, item)
+		}
+		return
+	}
+
 	if attribute.Key != "" {
 		if shouldQuote(attribute.Key) {
 			b.WriteString(strconv.Quote(attribute.Key))
@@ -51,16 +65,10 @@ func writeAttrText(b *strings.Builder, attribute slog.Attr) {
 		b.WriteByte('=')
 	}
 
-	resolved := attribute.Value
-	if resolved.Kind() == slog.KindLogValuer {
-		resolved = resolved.LogValuer().LogValue()
-	}
-
 	switch resolved.Kind() {
 	case slog.KindGroup:
-		attrs := resolved.Group()
 		b.WriteByte('[')
-		for i, item := range attrs {
+		for i, item := range resolved.Group() {
 			if i > 0 {
 				b.WriteByte(',')
 			}
@@ -83,7 +91,15 @@ func writeAttrText(b *strings.Builder, attribute slog.Attr) {
 	case slog.KindDuration:
 		b.WriteString(resolved.Duration().String())
 
+	case slog.KindTime:
+		b.WriteString(resolved.Time().Format(time.RFC3339Nano))
+
 	default:
+		if resolved.Kind() == slog.KindAny && resolved.Any() == nil {
+			b.WriteString("nil")
+			return
+		}
+
 		str := resolved.String()
 		if shouldQuote(str) {
 			b.WriteString(strconv.Quote(str))
@@ -120,11 +136,8 @@ func ParseLineFormatter(line string) (Formatter, error) {
 		"attr_format": attrText,
 	})
 
-	if "" == line {
-		line = DefaultLineTemplate
-	}
-
 	parsed, err := tmpl.Parse(line)
+
 	if err != nil {
 		return nil, err
 	}
@@ -132,8 +145,13 @@ func ParseLineFormatter(line string) (Formatter, error) {
 	return NewTextTemplateFormatter(parsed), nil
 }
 
+func NewDefaultLineFormatter() Formatter {
+	return NewLineFormatter(DefaultLineTemplate)
+}
+
 func NewLineFormatter(line string) Formatter {
 	formatter, err := ParseLineFormatter(line)
+
 	if err != nil {
 		panic(err)
 	}
