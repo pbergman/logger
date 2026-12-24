@@ -2,6 +2,7 @@ package logger
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"testing"
 	"time"
@@ -122,8 +123,13 @@ func TestLineFormatter_Write(t *testing.T) {
 			inner := slog.NewRecord(tt.time, tt.level, tt.msg, 0)
 			inner.AddAttrs(tt.attrs...)
 
-			record := NewLogRecord(tt.channel, &inner, nil)
+			var ctx = context.Background()
 
+			if tt.channel != "" {
+				ctx = WithChannel(ctx, tt.channel)
+			}
+
+			record := NewLogRecord(ctx, &inner, nil)
 			var buf bytes.Buffer
 			if err := tt.formatter.Write(&buf, record); err != nil {
 				t.Fatalf("unexpected error: %v", err)

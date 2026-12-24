@@ -1,11 +1,15 @@
 package logger
 
 import (
+	"context"
 	"log/slog"
 	"time"
 )
 
-func NewLogRecord(channel string, record *slog.Record, aggregator AttrAggregator) FormatContext {
+func NewLogRecord(ctx context.Context, record *slog.Record, aggregator AttrAggregator) FormatContext {
+
+	var channel, _ = ChannelFromContext(ctx)
+
 	return &LogRecord{
 		channel:    channel,
 		record:     record,

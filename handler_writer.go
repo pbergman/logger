@@ -74,25 +74,30 @@ func (w *WriterHandler) Handle(ctx context.Context, r slog.Record) error {
 	}
 
 	formatter := w.GetFormatter()
+
 	if nil == formatter {
 		return errors.New("no formatter for processing record")
 	}
 
-	channel, _ := ChannelFromContext(ctx)
-	record := NewLogRecord(channel, &r, w.getAttributes)
+	var (
+		record = NewLogRecord(ctx, &r, w.getAttributes)
+		buffer = w.pool.Get()
+	)
 
-	buf := w.pool.Get()
-	defer buf.Close()
+	defer buffer.Close()
 
-	if err := formatter.Write(buf, record); err != nil {
+	if err := formatter.Write(buffer, record); err != nil {
 		return err
 	}
 
 	w.mutex.Lock()
 	defer w.mutex.Unlock()
 
-	_, err := w.writer.Write(buf.Bytes())
-	return err
+	if _, err := buffer.WriteTo(w.writer); err != nil {
+		return err
+	}
+
+	return nil
 }
 
 var (

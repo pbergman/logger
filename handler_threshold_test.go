@@ -65,8 +65,8 @@ func TestThresholdHandler_PreservesChannelAndAttrsPerRecord(t *testing.T) {
 	)
 
 	var root = New("app", threshold)
-	var db = root.WithSubChannel("db").With("driver", "postgres")
-	var http = root.WithSubChannel("http").With("method", "POST")
+	var db = New("db", root.Handler()).With("driver", "postgres")
+	var http = New("http", root.Handler()).With("method", "POST")
 
 	db.Debug("query started")
 	http.Error("request failed")

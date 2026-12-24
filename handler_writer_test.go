@@ -114,7 +114,7 @@ func TestWriterHandler_ConcurrentWrites(t *testing.T) {
 		go func(id int) {
 			defer wg.Done()
 
-			sub := base.WithSubChannel("worker").With("worker_id", id)
+			sub := New("worker", base.Handler()).With("worker_id", id)
 			for i := range iterations {
 				sub.Info("tick", "step", i)
 			}
